@@ -22,11 +22,12 @@ public class WidgetDataTest {
         WidgetData m = WidgetData.from(state(now()), "a", "2.1", now());
         assertTrue(m.configured); assertFalse(m.stale); assertEquals(Integer.valueOf(0), m.value);
         assertEquals("13:00", m.time); assertEquals("через 52 хв", m.remaining); assertTrue(m.note.endsWith("12:08"));
+        assertEquals("00:52", m.countdown);
     }
     @Test public void staleAndFailedSnapshotsCannotClaimCurrentPower() throws Exception {
         JSONObject state = state(now());
         WidgetData old = WidgetData.from(state, "a", "2.1", now() + 16 * 60000);
-        assertTrue(old.stale); assertNull(old.value); assertEquals("Дані застаріли", old.title);
+        assertTrue(old.stale); assertNull(old.value); assertEquals("Дані застаріли", old.title); assertEquals("", old.countdown);
         state.getJSONObject("snapshots").getJSONObject("a").put("stale", true);
         assertTrue(WidgetData.from(state, "a", "2.1", now()).stale);
     }
@@ -41,7 +42,7 @@ public class WidgetDataTest {
         JSONObject state = state(now());
         state.getJSONObject("snapshots").getJSONObject("a").getJSONObject("schedules").getJSONObject("2.1").getJSONObject(DAY).getJSONArray("slots").put(26, JSONObject.NULL);
         WidgetData m = WidgetData.from(state, "a", "2.1", now());
-        assertEquals("Далі немає даних", m.next); assertEquals("—", m.time);
+        assertEquals("Далі немає даних", m.next); assertEquals("—", m.time); assertEquals("", m.countdown);
     }
     @Test public void midnightTransitionUsesTomorrowAndDoesNotInventAContinuation() throws Exception {
         long now = ScheduleLogic.atKyiv(DAY, 1430);
@@ -49,6 +50,7 @@ public class WidgetDataTest {
         days.put("2026-11-22", new JSONObject().put("slots", new JSONArray().put(1)));
         WidgetData m = WidgetData.from(state, "a", "2.1", now);
         assertEquals("00:00", m.time); assertTrue(m.next.startsWith("Завтра:")); assertEquals("через 10 хв", m.remaining);
+        assertEquals("00:10", m.countdown);
         days.remove("2026-11-22");
         assertEquals("Далі немає даних", WidgetData.from(state, "a", "2.1", now).next);
     }

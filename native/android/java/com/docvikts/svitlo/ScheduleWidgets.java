@@ -90,10 +90,12 @@ public final class ScheduleWidgets {
         view.setContentDescription(R.id.widget_address, data.address + (data.group == null ? "" : ", підчерга " + data.group));
         view.setTextViewText(R.id.widget_status, data.title);
         view.setTextViewText(R.id.widget_note, compact && data.value != null && !data.stale ? "ГПВ · " + WidgetData.clock(now) : data.note);
-        view.setTextViewText(R.id.widget_time, data.time);
-        view.setTextViewText(R.id.widget_next, data.next);
+        view.setTextViewText(R.id.widget_time, data.countdown);
+        view.setContentDescription(R.id.widget_time, data.remaining.isEmpty() ? "" : "Наступна зміна за графіком " + data.remaining);
+        view.setTextViewText(R.id.widget_next, data.time.equals("—") ? data.next : data.time + " · " + data.next);
         view.setTextViewText(R.id.widget_remaining, data.remaining);
-        view.setViewVisibility(R.id.widget_time, data.time.equals("—") ? View.GONE : View.VISIBLE);
+        view.setViewVisibility(R.id.widget_time, data.countdown.isEmpty() ? View.GONE : View.VISIBLE);
+        view.setViewVisibility(R.id.widget_countdown_label, data.countdown.isEmpty() ? View.GONE : View.VISIBLE);
         view.setViewVisibility(R.id.widget_next, data.next.isEmpty() ? View.GONE : View.VISIBLE);
         Bundle options = AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
         boolean roomy = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 190) >= 215;
@@ -130,12 +132,20 @@ public final class ScheduleWidgets {
         Canvas canvas = new Canvas(bitmap); canvas.scale(2, 2);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         float x0 = 3, length = width - 6;
-        int[] colors = { c.getColor(R.color.widget_on), c.getColor(R.color.widget_off), c.getColor(R.color.widget_maybe) };
+        int[] colors = { c.getColor(R.color.widget_power_fill), c.getColor(R.color.widget_outage_fill), c.getColor(R.color.widget_possible_fill) };
         canvas.save(); Path clip = new Path(); clip.addRoundRect(new RectF(x0, 24, width - 3, 43), 6, 6, Path.Direction.CW); canvas.clipPath(clip);
         for (int i = 0; i < 48; i++) {
             Integer value = data.stale ? null : ScheduleLogic.state(data.slots == null ? null : data.slots.opt(i));
             p.setColor(value == null ? c.getColor(R.color.widget_unknown) : colors[value == 0 ? 0 : value == 1 ? 1 : 2]);
-            canvas.drawRect(x0 + length * i / 48, 24, x0 + length * (i + 1) / 48 - .6f, 43, p);
+            float left = x0 + length * i / 48, right = x0 + length * (i + 1) / 48;
+            canvas.drawRect(left, 24, right, 43, p);
+            if (value != null && value == 10) {
+                canvas.save(); canvas.clipRect(left, 24, right, 43);
+                p.setColor(c.getColor(R.color.widget_hatch)); p.setStrokeWidth(1.8f);
+                // Use a shared origin so hatching stays continuous across half-hour cells.
+                for (float x = left - 24 - (left % 6); x < right + 24; x += 6) canvas.drawLine(x, 43, x + 19, 24, p);
+                canvas.restore();
+            }
         }
         canvas.restore();
         int ink = c.getColor(R.color.widget_ink); p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); p.setTextSize(10);

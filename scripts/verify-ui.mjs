@@ -61,6 +61,15 @@ try {
   assert.equal(await page.locator('.current-interval').count(), 1);
   console.log(`PASS ${live ? 'live' : 'fixture'} address → queue → schedule; clean home and current-time marker`);
 
+  if (!live) {
+    assert.equal(await page.locator('.countdown-time').innerText(), '00:52');
+    await page.getByRole('button', { name: 'Завтра', exact: true }).click();
+    assert.ok((await page.locator(':focus').innerText()).includes('Завтра'));
+    await page.getByRole('button', { name: 'Сьогодні', exact: true }).click();
+    assert.ok((await page.locator(':focus').innerText()).includes('Сьогодні'));
+    console.log('PASS redesign countdown and keyboard-accessible day navigation');
+  }
+
   await mkdir('test-results', { recursive: true });
   await page.screenshot({ path: 'test-results/desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -111,6 +120,7 @@ try {
   }
 
   await page.emulateMedia({ colorScheme: 'dark' });
+  if (!live) assert.equal(await page.locator('.countdown-time').isVisible(), true);
   await page.screenshot({ path: 'test-results/mobile-dark.png', fullPage: true });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.getByRole('button', { name: 'Налаштування', exact: true }).click();
@@ -132,6 +142,7 @@ try {
   await page.reload();
   await page.getByText('Актуальність графіка не підтверджена', { exact: true }).waitFor({ timeout: 10000 });
   assert.equal(await page.locator('#view .big').count(), 0);
+  assert.equal(await page.locator('.countdown-time').count(), 0);
   if (!live) assert.equal(await page.locator('.schedule-change[data-stale=true]').count(), 1);
   assert.ok(await page.locator('table.intervals').count() > 0);
   console.log('PASS failed refresh: labelled cache, no current-state claim');

@@ -137,6 +137,18 @@ export function statusInfo(days, date, minute) {
   return { state, text: `Поточний інтервал до ${time(end)}. ${all[end] == null ? 'Далі немає даних.' : `Далі: ${STATE_LABELS[all[end]].toLowerCase()}.`}` };
 }
 
+// Only count down to a known adjacent change; never jump across missing slots.
+export function nextTransition(days, date, minute) {
+  const all = Array.from({ length: 96 }, (_, i) =>
+    days?.[i < 48 ? date : addDays(date, 1)]?.slots?.[i % 48] ?? null);
+  const index = Math.floor(minute / 30), state = all[index];
+  if (![0, 1, 10].includes(state)) return null;
+  let end = index + 1;
+  while (end < 96 && all[end] === state) end++;
+  if (end === 96 || ![0, 1, 10].includes(all[end])) return null;
+  return { minutes: end * 30 - minute, time: hhmm((end % 48) * 30), tomorrow: end >= 48, state: all[end] };
+}
+
 export function alertEvents(addresses, snapshots, lead, now = Date.now()) {
   const out = [];
   const { date } = kyivClock(new Date(now));

@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#edf3f5">
+  <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Графіки погодинних відключень на Тернопільщині за вашою адресою.">
   <title>Світло: Тернопільщина</title>
   <link rel="stylesheet" href="./style.css">
@@ -12,7 +13,7 @@
 <body>
 <main>
   <header class="app-header">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><h1>Світло</h1><p>Тернопільщина</p></div></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 28" fill="currentColor"><path d="m13.5 1-10 15h7l-1 11L21 11h-8z"/></svg></span><div><h1>Світло</h1><p>Тернопільщина</p></div></div>
     <button id="settingsBtn" class="icon-button" type="button" aria-label="Налаштування" aria-haspopup="dialog" aria-controls="settingsDialog">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m9.4 3-.5 2a8 8 0 0 0-1.6.9l-2-.6-2.6 4.4 1.5 1.5a8 8 0 0 0 0 1.8l-1.5 1.5 2.6 4.4 2-.6a8 8 0 0 0 1.6.9l.5 2h5.2l.5-2a8 8 0 0 0 1.6-.9l2 .6 2.6-4.4-1.5-1.5a8 8 0 0 0 0-1.8l1.5-1.5-2.6-4.4-2 .6a8 8 0 0 0-1.6-.9l-.5-2Z"/><circle cx="12" cy="12" r="3.1"/></svg>
     </button>
@@ -50,7 +51,7 @@
     <section class="card" id="widgetHelp" hidden><h3>Віджети на головному екрані</h3><p class="mut">Затисніть порожнє місце на головному екрані телефону → Віджети → Svitlo. Виберіть широкий графік або компактний віджет, а потім адресу й підчергу. Для різних адрес можна додати окремі віджети.</p></section>
     <section class="card about"><h3>Про графіки</h3><p class="mut">Це планові графіки ГПВ. Фактичне електропостачання може відрізнятися через аварійні відключення або зміни графіка.</p><a href="https://poweron.toe.com.ua/" target="_blank" rel="noopener noreferrer">Сайт обленерго ↗</a></section>
     <details class="card"><summary>Технічні дані</summary><pre id="diag">Запитів ще не було</pre><button class="ghost" id="copy" type="button">Копіювати</button></details>
-    <footer>Svitlo 0.7.0 · неофіційний додаток<br>Дані АТ «Тернопільобленерго» · час за Києвом</footer>
+    <footer>Svitlo 0.8.0 · неофіційний додаток<br>Дані АТ «Тернопільобленерго» · час за Києвом</footer>
   </div>
 </dialog>
 </body>

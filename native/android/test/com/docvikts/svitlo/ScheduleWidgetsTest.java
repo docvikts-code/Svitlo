@@ -92,13 +92,27 @@ public class ScheduleWidgetsTest {
     }
     @Test @Config(qualifiers = "night") public void darkThemeRendersNativeWidgetWithNightResources() {
         bind(12, true); assertTrue(ScheduleWidgets.choose(context, 12, "a", "2.1"));
-        assertEquals(android.graphics.Color.parseColor("#15232C"), context.getColor(R.color.widget_surface));
+        assertEquals(android.graphics.Color.parseColor("#1A1B1D"), context.getColor(R.color.widget_surface));
         assertEquals("Світло є", text(12, R.id.widget_status));
         assertEquals(context.getColor(R.color.widget_on), ((TextView) shadow.getViewFor(12).findViewById(R.id.widget_status)).getCurrentTextColor());
     }
     public static class TestRefreshWorker extends WidgetRefreshWorker {
         public TestRefreshWorker(Context c, WorkerParameters p) { super(c, p); }
         @Override protected PoweronClient client() { return fake; }
+    }
+    @Test public void countdownIsSeparateFromNextClockTimeAndHiddenForUnconfirmedData() throws Exception {
+        bind(11, false);
+        ScheduleWidgets.preferences(context).edit().putString("11:address", "a").putString("11:group", "2.1").commit();
+        long now = WidgetDataTest.now();
+        JSONObject state = WidgetDataTest.state(now);
+        View root = ScheduleWidgets.views(context, 11, false, state, now, false).apply(context, null);
+        assertEquals("00:52", ((TextView) root.findViewById(R.id.widget_time)).getText().toString());
+        assertTrue(((TextView) root.findViewById(R.id.widget_next)).getText().toString().startsWith("13:00"));
+        assertEquals(View.VISIBLE, root.findViewById(R.id.widget_countdown_label).getVisibility());
+        state.getJSONObject("snapshots").getJSONObject("a").put("stale", true);
+        root = ScheduleWidgets.views(context, 11, false, state, now, false).apply(context, null);
+        assertEquals(View.GONE, root.findViewById(R.id.widget_time).getVisibility());
+        assertEquals(View.GONE, root.findViewById(R.id.widget_countdown_label).getVisibility());
     }
     @Test public void manualWidgetRefreshWorksWithAutomaticPollingDisabled() throws Exception {
         JSONObject state = new SyncStore(context).read(); state.put("enabled", false); new SyncStore(context).write(state);

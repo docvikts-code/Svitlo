@@ -11,6 +11,7 @@ public final class WidgetData {
     public String addressId, group, address = "Виберіть адресу", title = "Налаштуйте віджет";
     public String note = "Торкніться, щоб вибрати адресу", time = "—", next = "", remaining = "", checked = "Відкрийте Svitlo";
     public String change = "";
+    public String countdown = "";
     public Integer value;
     public JSONArray slots;
     public boolean configured, stale = true;
@@ -60,6 +61,7 @@ public final class WidgetData {
                 m.time = ScheduleLogic.time((i % 48) * 30);
                 m.next = (i >= 48 ? "Завтра: " : "") + label(value);
                 int minutes = i * 30 - m.minute;
+                m.countdown = String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
                 m.remaining = "через " + (minutes >= 60 ? minutes / 60 + " год " : "") + minutes % 60 + " хв";
                 return m;
             }
