@@ -109,6 +109,22 @@ public class ScheduleWidgetsTest {
         assertEquals("00:52", ((TextView) root.findViewById(R.id.widget_time)).getText().toString());
         assertTrue(((TextView) root.findViewById(R.id.widget_next)).getText().toString().startsWith("13:00"));
         assertEquals(View.VISIBLE, root.findViewById(R.id.widget_countdown_label).getVisibility());
+        for (boolean compact : new boolean[] { false, true }) for (int value : new int[] { 0, 1, 10 }) {
+            JSONObject example = new JSONObject(state.toString());
+            example.getJSONObject("snapshots").getJSONObject("a").getJSONObject("schedules").getJSONObject("2.1")
+                .getJSONObject(WidgetDataTest.DAY).getJSONArray("slots").put(24, value);
+            View layout = ScheduleWidgets.views(context, 11, compact, example, now, false).apply(context, null);
+            float density = context.getResources().getDisplayMetrics().density;
+            int width = Math.round((compact ? 110 : 230) * density), height = Math.round(180 * density);
+            layout.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+            layout.layout(0, 0, width, height);
+            android.graphics.Rect next = new android.graphics.Rect(), boundary = new android.graphics.Rect();
+            View nextView = layout.findViewById(R.id.widget_next), boundaryView = layout.findViewById(compact ? R.id.widget_checked : R.id.widget_timeline);
+            nextView.getDrawingRect(next); boundaryView.getDrawingRect(boundary);
+            ((android.view.ViewGroup) layout).offsetDescendantRectToMyCoords(nextView, next);
+            ((android.view.ViewGroup) layout).offsetDescendantRectToMyCoords(boundaryView, boundary);
+            assertTrue("Widget text must fit above its footer/timeline: compact=" + compact + ", state=" + value, next.bottom <= boundary.top);
+        }
         state.getJSONObject("snapshots").getJSONObject("a").put("stale", true);
         root = ScheduleWidgets.views(context, 11, false, state, now, false).apply(context, null);
         assertEquals(View.GONE, root.findViewById(R.id.widget_time).getVisibility());
