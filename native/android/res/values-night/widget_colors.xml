@@ -1,0 +1,16 @@
+<resources>
+    <color name="widget_surface">#17202A</color>
+    <color name="widget_top">#19242E</color>
+    <color name="widget_line">#2E3F4A</color>
+    <color name="widget_ink">#E5EEF3</color>
+    <color name="widget_muted">#9EAFBB</color>
+    <color name="widget_on">#40BD91</color>
+    <color name="widget_off">#FF5D6A</color>
+    <color name="widget_maybe">#EBBF58</color>
+    <color name="widget_unknown">#263743</color>
+    <color name="widget_soft">#222F3B</color>
+    <color name="widget_power_fill">#193B36</color>
+    <color name="widget_outage_fill">#FF5B68</color>
+    <color name="widget_possible_fill">#6C5724</color>
+    <color name="widget_hatch">#F4C44F</color>
+</resources>
