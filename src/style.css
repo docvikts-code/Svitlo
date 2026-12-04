@@ -148,3 +148,33 @@ footer{font-size:11px;line-height:1.7;color:var(--mut);padding:0 4px 6px}
 .comparison-row b{font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .comparison-row p+p{margin-top:2px}.comparison-before{color:var(--mut)}
 @media(max-width:350px){.change-title{font-size:18px}.comparison-row{grid-template-columns:100px minmax(0,1fr);font-size:11px}.comparison-row b{font-size:11px}}
+
+.schedule-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;border:1px solid var(--line);border-radius:24px;background:var(--soft)}
+.schedule-modes .schedule-mode{min-width:0;min-height:44px;padding:8px 2px;border:0;border-radius:20px;background:transparent;color:var(--mut);font:inherit;font-size:clamp(11px,3.4vw,14px);font-weight:650;box-shadow:none}
+.schedule-modes .schedule-mode[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px var(--shadow)}
+.day-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+.summary-item{min-width:0;padding:9px 5px;background:var(--soft);border-radius:10px;text-align:center}
+.summary-label,.summary-value{display:block}.summary-label{font-size:10px;color:var(--mut)}.summary-value{font-size:clamp(11px,3.5vw,16px);margin-top:4px;overflow-wrap:anywhere}
+.summary-missing{grid-column:1/-1;color:var(--mut);font-size:12px;margin:0}
+.schedule-circle{display:block;width:100%;max-width:340px;height:auto;margin:4px auto 0}
+.circle-slot{fill:none;stroke:var(--none);stroke-width:25;stroke-linecap:butt}
+.circle-slot.s0{stroke:var(--on-fill)}.circle-slot.s1{stroke:var(--off-fill)}.circle-slot.s10{stroke:var(--maybe-fill)}
+.circle-slot.unknown{stroke-dasharray:2 3;stroke:var(--mut)}
+.circle-maybe-pattern{fill:none;stroke:var(--pattern);stroke-width:25;stroke-dasharray:3 4;stroke-linecap:butt}
+.circle-tick{stroke:var(--mut);stroke-width:1}.circle-label{fill:var(--mut);font-size:10px;font-weight:550}.circle-center{fill:var(--ink);font-size:18px;font-weight:750}
+.circle-now{stroke:var(--ink);stroke-width:3;stroke-linecap:round}.circle-now-dot{fill:var(--ink)}
+.hour-grid{display:grid;gap:8px;margin:12px 0}.hour-row{display:grid;grid-template-columns:36px repeat(6,minmax(0,1fr));gap:4px;align-items:center}
+.hour-period{font-size:10px;color:var(--mut)}.hour-tile{position:relative;min-width:0;aspect-ratio:1;min-height:30px;border:1px solid var(--line);border-radius:9px;isolation:isolate}
+.hour-parts{display:grid;grid-template-columns:1fr 1fr;position:absolute;inset:0;overflow:hidden;border-radius:8px}
+.slot-color{background:var(--none)}.slot-color.s0{background:var(--on-fill)}.slot-color.s1{background:var(--off-fill)}.slot-color.s10{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--pattern) 3px 5px),var(--maybe-fill)}
+.slot-color.unknown{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--line) 3px 4px),var(--none)}
+.hour-number{position:absolute;top:3px;left:3px;background:var(--card);color:var(--ink);font-size:10px;font-weight:700;padding:2px 3px;border-radius:4px;line-height:1.1}
+.hour-now{outline:2px solid var(--ink);outline-offset:1px}.hour-now:after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;top:-4px;right:-4px;background:var(--ink)}
+.day[data-stale=true] .schedule-circle,.day[data-stale=true] .hour-grid{opacity:.7;filter:grayscale(1)}
+.day[data-mode=list] .intervals{display:block;width:100%}.day[data-mode=list] .intervals tbody{display:grid;gap:9px}
+.day[data-mode=list] .intervals tr{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:12px;border:0;border-radius:12px;background:var(--soft);border-left:4px solid var(--line)}
+.day[data-mode=list] .intervals tr[data-state="0"]{border-left-color:var(--on-fill)}.day[data-mode=list] .intervals tr[data-state="1"]{border-left-color:var(--off-fill)}.day[data-mode=list] .intervals tr[data-state="10"]{border-left-color:var(--maybe)}
+.day[data-mode=list] .intervals tr.current-interval,.day[data-mode=list] .intervals tr.next-interval{outline:1px solid var(--mut)}
+.day[data-mode=list] .intervals th,.day[data-mode=list] .intervals td{width:auto;text-align:left;border:0;padding:0}
+.day[data-mode=list] .intervals th{font-size:clamp(19px,6vw,28px);font-weight:750;line-height:1.25;overflow-wrap:anywhere}
+.interval-duration{display:block;font-size:12px;color:var(--mut);font-weight:500;margin-top:3px}

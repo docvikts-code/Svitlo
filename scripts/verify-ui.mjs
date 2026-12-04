@@ -93,6 +93,24 @@ try {
   console.log('PASS mobile 390/320px and marker labels at both midnight edges');
 
   await page.setViewportSize({ width: 390, height: 844 });
+  if (!live) {
+    for (const [name,mode,selector] of [['Коло','circle','.schedule-circle'],['Години','hours','.hour-grid'],['Список','list','.interval-duration']]) {
+      await page.getByRole('button',{name,exact:true}).click();
+      assert.ok(await page.locator(selector).count()>0);
+      assert.equal(await page.locator('.bar').count(),0);
+      assert.equal(await page.locator('[data-mode="'+mode+'"].schedule-mode').getAttribute('aria-pressed'),'true');
+      await page.setViewportSize({width:320,height:740});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+      await page.screenshot({path:'test-results/mode-'+mode+'.png',fullPage:true});
+    }
+    await page.reload();
+    await page.locator('.day[data-mode=list]').first().waitFor();
+    await page.waitForFunction(()=>!document.querySelector('#refreshBtn').disabled);
+    await page.getByRole('button',{name:'Стрічка',exact:true}).click();
+    assert.ok(await page.locator('.bar i').count()>=48);
+    await page.setViewportSize({width:390,height:844});
+    console.log('PASS four views, narrow screen, persisted selection');
+  }
 
   if (!live) {
     assert.equal(await page.locator('.schedule-change').count(), 0);

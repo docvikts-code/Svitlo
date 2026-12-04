@@ -41,6 +41,9 @@ let selectedId = String(store.get('sel', addresses[0]?.id ?? ''));
 if (!addresses.some(a => String(a.id) === selectedId)) selectedId = String(addresses[0]?.id ?? '');
 const savedLead = Number(store.get('lead', 30));
 let lead = [15, 30, 60, 120].includes(savedLead) ? savedLead : 30;
+const scheduleModes = [['timeline','Стрічка'],['circle','Коло'],['hours','Години'],['list','Список']];
+const savedMode = store.get('scheduleMode','timeline');
+let scheduleMode = scheduleModes.some(([key]) => key === savedMode) ? savedMode : 'timeline';
 const snapshots = new Map();
 const requests = new Map();
 const openComparisons = new Set();
@@ -310,6 +313,76 @@ function statusCard(info, transition) {
   return status;
 }
 
+function scheduleModePicker(group) {
+  const picker = el('div','schedule-modes');
+  picker.setAttribute('role','group'); picker.setAttribute('aria-label','Вигляд графіка');
+  for (const [key,label] of scheduleModes) {
+    const control = button(label, () => {
+      scheduleMode=key; store.set('scheduleMode',key); render();
+      const queue=[...document.querySelectorAll('.queue')].find(n=>n.dataset.group===group);
+      queue?.querySelector('[data-mode="'+key+'"]')?.focus({preventScroll:true});
+    },'schedule-mode');
+    control.dataset.mode=key; control.setAttribute('aria-pressed',String(scheduleMode===key)); picker.append(control);
+  }
+  return picker;
+}
+function hourGrid(slots,minute) {
+  const grid=el('div','hour-grid');
+  for(let block=0;block<4;block++){
+    const row=el('div','hour-row'); row.append(el('span','hour-period',['Ніч','Ранок','День','Вечір'][block]));
+    for(let h=block*6;h<block*6+6;h++){
+      const tile=el('div','hour-tile'), parts=el('div','hour-parts');
+      const desc=[0,1].map(half=>{
+        const i=h*2+half,value=slots[i]; parts.append(el('i','slot-color '+(value==null?'unknown':'s'+value)));
+        return hhmm(i*30)+'–'+hhmm((i+1)*30)+': '+(STATE_LABELS[value]??'немає даних');
+      }).join('; ');
+      tile.title=desc;tile.setAttribute('aria-label',desc);tile.setAttribute('role','img');
+      tile.append(parts,el('span','hour-number',String(h).padStart(2,'0')));
+      if(minute!=null&&Math.floor(minute/60)===h){tile.classList.add('hour-now');tile.setAttribute('aria-current','time');}
+      row.append(tile);
+    }grid.append(row);
+  }return grid;
+}
+function circleChart(slots,minute) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 280 280');svg.setAttribute('class','schedule-circle');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','Круговий графік на 24 години. Точні інтервали наведено нижче.');
+  const add=(tag,attrs,content)=>{
+    const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
+    if(content!=null)n.textContent=content;svg.append(n);return n;
+  };
+  const point=(m,r)=>{const a=m/1440*Math.PI*2-Math.PI/2;return [140+Math.cos(a)*r,140+Math.sin(a)*r];};
+  const arc=(a,b)=>'M '+point(a,103).join(' ')+' A 103 103 0 0 1 '+point(b,103).join(' ');
+  for(let i=0;i<48;i++){
+    const v=slots[i],d=arc(i*30,(i+1)*30);
+    add('path',{d,class:'circle-slot '+(v==null?'unknown':'s'+v)});
+    if(v===10)add('path',{d,class:'circle-maybe-pattern'});
+  }
+  for(let h=0;h<24;h++){
+    const p=point(h*60,87),q=point(h*60,h%3?83:79);
+    add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'circle-tick'});
+    if(h%3===0){const t=point(h*60,69);add('text',{x:t[0],y:t[1],class:'circle-label','text-anchor':'middle','dominant-baseline':'central'},String(h).padStart(2,'0'));}
+  }
+  if(minute!=null){
+    const p=point(minute,84),q=point(minute,123);
+    add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'circle-now'});
+    add('circle',{cx:q[0],cy:q[1],r:4,class:'circle-now-dot'});
+    add('text',{x:140,y:133,class:'circle-center','text-anchor':'middle'},hhmm(minute));
+    add('text',{x:140,y:151,class:'circle-label','text-anchor':'middle'},({0:'Світло є',1:'Без світла',10:'Можливе'})[slots[Math.min(47,Math.floor(minute/30))]]??'Немає даних');
+  }else add('text',{x:140,y:137,class:'circle-center','text-anchor':'middle'},'24 год');
+  return svg;
+}
+function daySummary(slots){
+  const summary=el('div','day-summary');
+  for(const [value,label] of [[0,'Світло'],[1,'Без світла'],[10,'Можливо']]){
+    const count=slots.filter(s=>s===value).length*30,item=el('div','summary-item');
+    item.append(el('span','summary-label',label),el('strong','summary-value',count?duration(count):'0 хв'));summary.append(item);
+  }
+  const missing=slots.filter(s=>s==null).length*30;
+  if(missing)summary.append(el('p','summary-missing','Немає даних: '+duration(missing)));
+  return summary;
+}
 function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison = null) {
   const card = el('section', 'card day');
   card.dataset.stale = String(!!stale);
@@ -328,6 +401,9 @@ function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison
   const comparison = comparisonCard(day, group, date, stale);
   if (comparison) card.append(comparison);
   if (stale) card.append(el('p', 'mut', 'Збережений графік. Актуальність не підтверджена.'));
+  card.dataset.mode=scheduleMode;
+  card.append(daySummary(day.slots));
+  if(scheduleMode==='timeline'){
   const timeline = el('div', `timeline${minute != null && !stale ? ' has-now' : ''}`);
   const bar = el('div', 'bar');
   bar.setAttribute('aria-hidden', 'true');
@@ -353,6 +429,8 @@ function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison
   axis.setAttribute('aria-hidden', 'true');
   for (const t of ['00', '06', '12', '18', '24']) axis.append(el('span', null, t));
   card.append(timeline, axis);
+  }else if(scheduleMode==='circle')card.append(circleChart(day.slots,stale?null:minute));
+  else if(scheduleMode==='hours')card.append(hourGrid(day.slots,stale?null:minute));
   const legend = el('div', 'legend');
   for (const [value, text] of [[0, 'Є за графіком'], [1, 'Відключення'], [10, 'Можливе'], [null, 'Немає даних']]) {
     const item = el('span');
@@ -365,12 +443,17 @@ function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison
   const table = el('table', 'intervals');
   const caption = el('caption', 'sr-only', `Усі інтервали: ${title}`);
   const body = el('tbody');
-  for (const interval of intervals(day.slots)) {
+  const ranges=intervals(day.slots);
+  const next=!stale&&minute!=null?ranges.find(i=>i.start>minute&&(i.value===1||i.value===10)):null;
+  for (const interval of ranges) {
     const current = !stale && minute != null && minute >= interval.start && minute < interval.end;
-    const row = el('tr', current ? 'current-interval' : '');
+    const row = el('tr', current ? 'current-interval' : interval===next?'next-interval':'');
+    row.dataset.state=interval.value==null?'unknown':String(interval.value);
     const time = el('th', null, `${hhmm(interval.start)}–${hhmm(interval.end)}`);
     time.scope = 'row';
     if (current) { row.setAttribute('aria-current', 'time'); time.append(el('span', 'current-tag', 'Зараз')); }
+    else if(interval===next&&scheduleMode==='list')time.append(el('span','current-tag','Далі'));
+    if(scheduleMode==='list')time.append(el('span','interval-duration',duration(interval.end-interval.start)));
     const label = el('td', `t${interval.value === 1 ? 'Off' : interval.value === 10 ? 'Maybe' : interval.value === 0 ? 'On' : ''}`);
     const state = el('span', 'interval-state');
     const dot = el('i', interval.value == null ? 'interval-dot' : `interval-dot dot${interval.value}`);
@@ -429,6 +512,7 @@ function render() {
   for (const [group, days] of Object.entries(snapshot.schedules)) {
     const section = el('section', 'queue');
     section.setAttribute('aria-label', `Графіки підчерги ${group}`);
+    section.dataset.group=group;
     section.append(el('h2', 'queue-title', `Підчерга ${group}`));
     const info = stale ? null : statusInfo(days, date, min);
     const tomorrow = addDays(date, 1);
@@ -444,7 +528,7 @@ function render() {
       }, 'day-jump');
       navigation.append(jump);
     }
-    section.append(navigation, todayCard, tomorrowCard);
+    section.append(scheduleModePicker(group),navigation,todayCard,tomorrowCard);
     view.append(section);
   }
 }
