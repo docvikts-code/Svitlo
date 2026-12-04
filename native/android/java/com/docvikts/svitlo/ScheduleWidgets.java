@@ -57,7 +57,7 @@ public final class ScheduleWidgets {
             AlarmManager alarm = c.getSystemService(AlarmManager.class);
             PendingIntent tick = PendingIntent.getBroadcast(c, 0, new Intent(c, ScheduleWidgetProvider.class).setAction(TICK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             if (ids.isEmpty()) { alarm.cancel(tick); return; }
-            long now = System.currentTimeMillis(), at = (now / 900000 + 1) * 900000;
+            long now = System.currentTimeMillis(), period = tickPeriod(c, ids), at = (now / period + 1) * period;
             synchronized (SyncStore.LOCK) {
                 JSONObject snapshots = SyncStore.snapshots(new SyncStore(c).read());
                 for (int id : ids) {
@@ -72,6 +72,13 @@ public final class ScheduleWidgets {
                 else alarm.set(AlarmManager.RTC, at, tick);
             } catch (SecurityException denied) { alarm.set(AlarmManager.RTC, at, tick); }
         } catch (RuntimeException ignored) { /* System periodic widget updates remain available. */ }
+    }
+    static long tickPeriod(Context c, List<Integer> ids) {
+        for (int id : ids) {
+            AppWidgetProviderInfo info = AppWidgetManager.getInstance(c).getAppWidgetInfo(id);
+            if (info != null && new ComponentName(c, ClockWidgetProvider.class).equals(info.provider)) return 60000L;
+        }
+        return 900000L;
     }
     static PendingIntent open(Context c, int id, WidgetData data) {
         Intent intent;
@@ -164,6 +171,8 @@ public final class ScheduleWidgets {
                 for (float a = 0.8f; a < 7; a += 3.2f) canvas.drawArc(ring, -90 + i * 7.5f + a, 1.4f, false, p);
             }
         }
+        p.setColor(c.getColor(R.color.widget_line)); p.setStrokeWidth(1);
+        canvas.drawCircle(120, 120, 87, p); canvas.drawCircle(120, 120, 105, p);
         p.setStyle(Paint.Style.FILL); p.setStrokeWidth(1); p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); p.setTextSize(10); p.setColor(muted);
         for (int h = 0; h < 24; h++) {
@@ -178,16 +187,6 @@ public final class ScheduleWidgets {
             p.setColor(ink); p.setStrokeWidth(3); p.setStrokeCap(Paint.Cap.ROUND);
             canvas.drawLine(120 + 79*x, 120 + 79*y, 120 + 112*x, 120 + 112*y, p);
             canvas.drawCircle(120 + 112*x, 120 + 112*y, 3.5f, p);
-            p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); p.setTextSize(24);
-            canvas.drawText(ScheduleLogic.time(data.minute), 120, 112, p);
-            p.setTextSize(13); canvas.drawText(data.value == 0 ? "Світло є" : data.value == 1 ? "Без світла" : "Можливе", 120, 130, p);
-            p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); p.setTextSize(11);
-            if (!data.time.equals("—")) canvas.drawText((data.next.startsWith("Завтра") ? "Завтра " : "До ") + data.time, 120, 146, p);
-            if (!data.countdown.isEmpty()) { p.setColor(muted); canvas.drawText("ще " + data.countdown, 120, 160, p); }
-        } else {
-            p.setColor(muted); p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); p.setTextSize(13);
-            canvas.drawText(data.configured ? "Немає актуальних" : "Виберіть", 120, 115, p);
-            canvas.drawText(data.configured ? "даних" : "адресу", 120, 133, p);
         }
         return bitmap;
     }

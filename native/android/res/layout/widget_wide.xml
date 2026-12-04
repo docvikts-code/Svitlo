@@ -15,6 +15,6 @@
             <TextView android:id="@+id/widget_remaining" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/widget_muted" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
         </LinearLayout>
     </LinearLayout>
-    <ImageView android:id="@+id/widget_timeline" android:layout_width="match_parent" android:layout_height="56dp" android:scaleType="fitXY" android:contentDescription="Графік доби від 00 до 24; жовтий — світло за графіком, сірий — відключення, штрихування — можливе відключення; застарілі дані приглушені" />
+    <ImageView android:id="@+id/widget_timeline" android:layout_width="match_parent" android:layout_height="56dp" android:scaleType="fitXY" android:contentDescription="Графік доби від 00 до 24; зелений — світло за графіком, червоний — відключення, штрихування — можливе відключення; застарілі дані приглушені" />
     <TextView android:id="@+id/widget_checked" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Відкрийте Svitlo" android:textSize="10sp" android:textColor="@color/widget_muted" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
 </LinearLayout>

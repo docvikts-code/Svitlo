@@ -62,7 +62,13 @@ try {
   console.log(`PASS ${live ? 'live' : 'fixture'} address → queue → schedule; clean home and current-time marker`);
 
   if (!live) {
-    assert.equal(await page.locator('.countdown-time').innerText(), '00:52');
+    assert.equal(await page.locator('.countdown-time').innerText(), '52 хв');
+    assert.equal(await page.locator('.status-until').innerText(), 'до 13:00');
+    assert.ok(Number(await page.locator('.period-progress').getAttribute('aria-valuenow')) > 90);
+    const complete = page.locator('.all-intervals').first();
+    await complete.locator('summary').click();
+    assert.equal(await complete.locator('table').isVisible(), true);
+    await complete.locator('summary').click();
     await page.getByRole('button', { name: 'Завтра', exact: true }).click();
     assert.ok((await page.locator(':focus').innerText()).includes('Завтра'));
     await page.getByRole('button', { name: 'Сьогодні', exact: true }).click();
@@ -97,6 +103,11 @@ try {
     for (const [name,mode,selector] of [['Коло','circle','.schedule-circle'],['Години','hours','.hour-grid'],['Список','list','.interval-duration']]) {
       await page.getByRole('button',{name,exact:true}).click();
       assert.ok(await page.locator(selector).count()>0);
+      if (mode === 'circle') assert.equal(await page.locator('.circle-slot').count(), 48);
+      if (mode === 'hours') {
+        assert.equal(await page.locator('.hour-tile').count(), 24);
+        assert.equal(await page.locator('.hour-parts i').count(), 48);
+      }
       assert.equal(await page.locator('.bar').count(),0);
       assert.equal(await page.locator('[data-mode="'+mode+'"].schedule-mode').getAttribute('aria-pressed'),'true');
       await page.setViewportSize({width:320,height:740});
@@ -161,6 +172,7 @@ try {
   await page.getByText('Актуальність графіка не підтверджена', { exact: true }).waitFor({ timeout: 10000 });
   assert.equal(await page.locator('#view .big').count(), 0);
   assert.equal(await page.locator('.countdown-time').count(), 0);
+  assert.equal(await page.locator('.period-progress').count(), 0);
   if (!live) assert.equal(await page.locator('.schedule-change[data-stale=true]').count(), 1);
   assert.ok(await page.locator('table.intervals').count() > 0);
   console.log('PASS failed refresh: labelled cache, no current-state claim');

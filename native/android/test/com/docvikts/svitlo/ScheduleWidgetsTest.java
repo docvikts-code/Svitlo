@@ -64,6 +64,8 @@ public class ScheduleWidgetsTest {
         assertTrue(ScheduleWidgets.choose(context, 11, "a", "3.1"));
         assertTrue(ScheduleWidgets.choose(context, 13, "b", "4.1"));
         assertTrue(ScheduleWidgets.ids(context).contains(13));
+        assertEquals(60000L, ScheduleWidgets.tickPeriod(context, ScheduleWidgets.ids(context)));
+        assertEquals(900000L, ScheduleWidgets.tickPeriod(context, java.util.List.of(11)));
         assertEquals("Світло є", text(13, R.id.widget_status));
         assertTrue(text(13, R.id.widget_address).contains("4.1"));
         assertNotNull(shadow.getViewFor(13).findViewById(R.id.widget_clock_face));
@@ -71,6 +73,17 @@ public class ScheduleWidgetsTest {
         new ClockWidgetProvider().onDeleted(context, new int[] {13});
         assertNull(ScheduleWidgets.preferences(context).getString("13:address", null));
         assertEquals("a", ScheduleWidgets.preferences(context).getString("11:address", null));
+    }
+    @Test public void clockKeepsLiveKyivTimeWhileUnconfirmedScheduleIsLabelledStale() throws Exception {
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo(); info.provider = new ComponentName(context, ClockWidgetProvider.class);
+        info.initialLayout = R.layout.widget_clock; shadow.addBoundWidget(13, info);
+        assertTrue(ScheduleWidgets.choose(context, 13, "b", "4.1"));
+        android.widget.TextClock clock = shadow.getViewFor(13).findViewById(R.id.widget_clock_time);
+        assertEquals("Europe/Kiev", clock.getTimeZone());
+        assertEquals("HH:mm", clock.getFormat12Hour().toString()); assertEquals("HH:mm", clock.getFormat24Hour().toString());
+        JSONObject state = new SyncStore(context).read(); state.getJSONObject("snapshots").getJSONObject("b").put("stale", true); new SyncStore(context).write(state);
+        assertEquals("Дані застаріли", text(13, R.id.widget_status));
+        assertEquals(View.VISIBLE, shadow.getViewFor(13).findViewById(R.id.widget_clock_time).getVisibility());
     }
     @Test public void twoWidgetsKeepIndependentExactSelectionsAndRenderRealRemoteViews() {
         bind(11, false); bind(12, true);
@@ -109,7 +122,7 @@ public class ScheduleWidgetsTest {
     }
     @Test @Config(qualifiers = "night") public void darkThemeRendersNativeWidgetWithNightResources() {
         bind(12, true); assertTrue(ScheduleWidgets.choose(context, 12, "a", "2.1"));
-        assertEquals(android.graphics.Color.parseColor("#1A1B1D"), context.getColor(R.color.widget_surface));
+        assertEquals(android.graphics.Color.parseColor("#17202A"), context.getColor(R.color.widget_surface));
         assertEquals("Світло є", text(12, R.id.widget_status));
         assertEquals(context.getColor(R.color.widget_on), ((TextView) shadow.getViewFor(12).findViewById(R.id.widget_status)).getCurrentTextColor());
     }

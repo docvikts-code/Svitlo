@@ -4,6 +4,7 @@ import { API_ORIGIN, TIME_ZONE, STATE_LABELS, members, groupsOf, kyivClock, addD
   hhmm, duration, formatSourceTimestamp, scheduleRequest, parseSchedules, intervals, statusInfo, nextTransition, alertEvents } from './core.js';
 
 import { attachComparisons, changeSummary, possibleSummary, changedIntervals, compareDays, dayComparisonSummary } from './comparison.js';
+import { dayOverview, periodDetails } from './display.js';
 
 const $ = selector => document.querySelector(selector);
 const el = (tag, cls, text) => {
@@ -47,6 +48,7 @@ let scheduleMode = scheduleModes.some(([key]) => key === savedMode) ? savedMode 
 const snapshots = new Map();
 const requests = new Map();
 const openComparisons = new Set();
+const openIntervals = new Set();
 let wizardVersion = 0;
 let stopSearch = () => {};
 
@@ -296,20 +298,29 @@ function statusCard(info, transition) {
   status.dataset.state = String(info.state);
   status.setAttribute('aria-label', 'Поточний стан за графіком');
   const state = el('div', 'status-current');
-  state.append(el('p', 'status-kicker', 'Зараз за графіком'),
+  const icon = el('span', 'status-icon', { 0: 'ϟ', 1: '×', 10: '!' }[info.state] ?? '?'); icon.setAttribute('aria-hidden', 'true');
+  const caption = el('div');
+  caption.append(el('p', 'status-kicker', 'Зараз за графіком'),
     el('div', `big ${info.state === 1 ? 'tOff' : info.state === 0 ? 'tOn' : info.state === 10 ? 'tMaybe' : ''}`,
       { 0: 'Світло є', 1: 'Відключення', 10: 'Можливе відключення' }[info.state] ?? 'Немає даних'));
+  state.append(icon, caption);
   status.append(state);
   if (transition) {
     const countdown = el('div', 'status-countdown');
-    const hours = String(Math.floor(transition.minutes / 60)).padStart(2, '0');
-    const minutes = String(transition.minutes % 60).padStart(2, '0');
-    countdown.append(el('p', 'status-kicker', 'До наступної зміни'), el('div', 'countdown-time', `${hours}:${minutes}`),
-      el('p', 'countdown-next', `${transition.tomorrow ? 'Завтра о' : 'О'} ${transition.time}`));
+    countdown.append(el('strong', 'status-until', `до ${transition.tomorrow ? 'завтра ' : ''}${transition.time}`),
+      document.createTextNode('ще '), el('span', 'countdown-time', duration(transition.minutes)));
     countdown.setAttribute('aria-label', `До наступної зміни за графіком ${duration(transition.minutes)}`);
     status.append(countdown);
+    const progress = el('div', 'period-progress');
+    progress.setAttribute('role', 'progressbar'); progress.setAttribute('aria-label', 'Минуло поточного інтервалу за графіком');
+    progress.setAttribute('aria-valuemin', '0'); progress.setAttribute('aria-valuemax', '100');
+    progress.setAttribute('aria-valuenow', String(Math.round(transition.progress * 100)));
+    const fill = el('i'); fill.style.width = `${transition.progress * 100}%`; progress.append(fill); status.append(progress);
+    const label = { 0: 'світло за графіком', 1: 'без світла', 10: 'можливе відключення' }[transition.next.value];
+    status.append(el('p', 'status-detail', `Далі: ${transition.next.label} · ${duration(transition.next.end - transition.next.start)}, ${label}.`));
+  } else {
+    status.append(el('p', 'status-detail', info.text));
   }
-  status.append(el('p', 'status-detail', info.text));
   return status;
 }
 
@@ -332,6 +343,7 @@ function hourGrid(slots,minute) {
     const row=el('div','hour-row'); row.append(el('span','hour-period',['Ніч','Ранок','День','Вечір'][block]));
     for(let h=block*6;h<block*6+6;h++){
       const tile=el('div','hour-tile'), parts=el('div','hour-parts');
+      tile.dataset.state = slots[h * 2] === slots[h * 2 + 1] ? String(slots[h * 2] ?? 'unknown') : 'mixed';
       const desc=[0,1].map(half=>{
         const i=h*2+half,value=slots[i]; parts.append(el('i','slot-color '+(value==null?'unknown':'s'+value)));
         return hhmm(i*30)+'–'+hhmm((i+1)*30)+': '+(STATE_LABELS[value]??'немає даних');
@@ -343,7 +355,7 @@ function hourGrid(slots,minute) {
     }grid.append(row);
   }return grid;
 }
-function circleChart(slots,minute) {
+function circleChart(slots,minute,period) {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 280 280');svg.setAttribute('class','schedule-circle');
   svg.setAttribute('role','img');svg.setAttribute('aria-label','Круговий графік на 24 години. Точні інтервали наведено нижче.');
@@ -359,6 +371,7 @@ function circleChart(slots,minute) {
     add('path',{d,class:'circle-slot '+(v==null?'unknown':'s'+v)});
     if(v===10)add('path',{d,class:'circle-maybe-pattern'});
   }
+  for (const r of [90.5, 115.5]) add('circle', { cx: 140, cy: 140, r, class: 'circle-outline' });
   for(let h=0;h<24;h++){
     const p=point(h*60,87),q=point(h*60,h%3?83:79);
     add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'circle-tick'});
@@ -368,27 +381,46 @@ function circleChart(slots,minute) {
     const p=point(minute,84),q=point(minute,123);
     add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'circle-now'});
     add('circle',{cx:q[0],cy:q[1],r:4,class:'circle-now-dot'});
-    add('text',{x:140,y:133,class:'circle-center','text-anchor':'middle'},hhmm(minute));
-    add('text',{x:140,y:151,class:'circle-label','text-anchor':'middle'},({0:'Світло є',1:'Без світла',10:'Можливе'})[slots[Math.min(47,Math.floor(minute/30))]]??'Немає даних');
+    const value = slots[Math.min(47, Math.floor(minute / 30))];
+    add('circle', { cx: 140, cy: 111, r: 4, class: `circle-state-dot s${value}` });
+    add('text',{x:140,y:135,class:'circle-center','text-anchor':'middle'},({0:'Світло є',1:'Без світла',10:'Можливе'})[value]??'Немає даних');
+    if (period) add('text', { x: 140, y: 155, class: 'circle-label', 'text-anchor': 'middle' }, `до ${period.tomorrow ? 'завтра ' : ''}${period.time}`);
+    add('text', { x: 140, y: 175, class: 'circle-label', 'text-anchor': 'middle' }, hhmm(minute));
   }else add('text',{x:140,y:137,class:'circle-center','text-anchor':'middle'},'24 год');
   return svg;
 }
 function daySummary(slots){
   const summary=el('div','day-summary');
-  for(const [value,label] of [[0,'Світло'],[1,'Без світла'],[10,'Можливо']]){
-    const count=slots.filter(s=>s===value).length*30,item=el('div','summary-item');
-    item.append(el('span','summary-label',label),el('strong','summary-value',count?duration(count):'0 хв'));summary.append(item);
-  }
-  const missing=slots.filter(s=>s==null).length*30;
-  if(missing)summary.append(el('p','summary-missing','Немає даних: '+duration(missing)));
+  const data = dayOverview(slots);
+  const ranges = list => list.map(i => `${hhmm(i.start)}–${hhmm(i.end)}`).join(', ');
+  summary.append(el('p', null, data.off.length ? `Без світла: ${ranges(data.off)} (${duration(data.offMinutes)}).`
+    : data.missingMinutes ? 'У відомих інтервалах відключень немає.' : 'За графіком відключень немає.'));
+  if (data.maybe.length) summary.append(el('p', null, `Можливо ще: ${ranges(data.maybe)} (${duration(data.maybeMinutes)}).`));
+  if (data.missingMinutes) summary.append(el('p', 'summary-missing', `Немає даних: ${duration(data.missingMinutes)}.`));
   return summary;
+}
+function outageList(slots, minute, stale, nextStart) {
+  const list = el('div', 'outage-list');
+  for (const item of dayOverview(slots).ranges.filter(i => i.value !== 0)) {
+    const current = !stale && minute != null && item.start <= minute && minute < item.end;
+    const next = !stale && item.start === nextStart;
+    const row = el('article', `outage-card${current ? ' outage-current' : next ? ' outage-next' : ''}`);
+    row.dataset.state = item.value == null ? 'unknown' : String(item.value);
+    const text = el('div');
+    text.append(el('p', 'outage-time', `${hhmm(item.start)}–${hhmm(item.end)}`),
+      el('p', 'interval-duration', `${duration(item.end - item.start)} · ${{ 1: 'без світла', 10: 'можливо' }[item.value] ?? 'немає даних'}`));
+    row.append(text);
+    if (current || next) row.append(el('span', 'outage-badge', current ? 'зараз' : 'далі'));
+    list.append(row);
+  }
+  return list;
 }
 function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison = null) {
   const card = el('section', 'card day');
   card.dataset.stale = String(!!stale);
   const heading = el('div', 'day-header');
   const dayHeading = el('h3', null, title);
-  dayHeading.append(el('span', 'day-date', `${date.slice(8)}.${date.slice(5, 7)}`));
+  dayHeading.append(el('span', 'day-date', new Intl.DateTimeFormat('uk-UA', { timeZone: TIME_ZONE, weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00Z`))));
   heading.append(dayHeading, el('span', 'day-badge', 'Час за Києвом'));
   card.append(heading);
   if (!day || day.slots.every(s => s == null)) {
@@ -427,9 +459,9 @@ function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison
   }
   const axis = el('div', 'axis');
   axis.setAttribute('aria-hidden', 'true');
-  for (const t of ['00', '06', '12', '18', '24']) axis.append(el('span', null, t));
+  for (const t of ['00', '03', '06', '09', '12', '15', '18', '21', '24']) axis.append(el('span', null, t));
   card.append(timeline, axis);
-  }else if(scheduleMode==='circle')card.append(circleChart(day.slots,stale?null:minute));
+  }else if(scheduleMode==='circle')card.append(circleChart(day.slots,stale?null:minute, minute != null && !stale ? periodDetails(snapshot?.schedules?.[group], date, minute) : null));
   else if(scheduleMode==='hours')card.append(hourGrid(day.slots,stale?null:minute));
   const legend = el('div', 'legend');
   for (const [value, text] of [[0, 'Є за графіком'], [1, 'Відключення'], [10, 'Можливе'], [null, 'Немає даних']]) {
@@ -440,11 +472,13 @@ function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison
     legend.append(item);
   }
   card.append(legend);
+  const nextChange = minute != null && !stale ? nextTransition(snapshot?.schedules?.[group], date, minute) : null;
+  if (scheduleMode !== 'circle') card.append(outageList(day.slots, minute, stale, nextChange ? minute + nextChange.minutes : null));
   const table = el('table', 'intervals');
   const caption = el('caption', 'sr-only', `Усі інтервали: ${title}`);
   const body = el('tbody');
   const ranges=intervals(day.slots);
-  const next=!stale&&minute!=null?ranges.find(i=>i.start>minute&&(i.value===1||i.value===10)):null;
+  const next = nextChange ? ranges.find(i => i.start === minute + nextChange.minutes) : null;
   for (const interval of ranges) {
     const current = !stale && minute != null && minute >= interval.start && minute < interval.end;
     const row = el('tr', current ? 'current-interval' : interval===next?'next-interval':'');
@@ -464,7 +498,11 @@ function dayCard(title, date, day, minute, stale, snapshot, group, dayComparison
     body.append(row);
   }
   table.append(caption, body);
-  card.append(table);
+  const details = el('details', 'all-intervals');
+  const key = `${selectedId}|${group}|${date}`;
+  details.open = openIntervals.has(key); details.append(el('summary', null, 'Усі інтервали за добу'), table);
+  details.ontoggle = () => { if (details.open) openIntervals.add(key); else openIntervals.delete(key); };
+  card.append(details);
   const source = el('div', 'source-time');
   const sourceStamp = formatSourceTimestamp(day.updatedAt);
   if (sourceStamp) source.append(el('p', null, `Оновлення на сайті обленерго: ${sourceStamp}`));
@@ -516,7 +554,7 @@ function render() {
     section.append(el('h2', 'queue-title', `Підчерга ${group}`));
     const info = stale ? null : statusInfo(days, date, min);
     const tomorrow = addDays(date, 1);
-    if (info) section.append(statusCard(info, nextTransition(days, date, min)));
+    if (info) section.append(statusCard(info, periodDetails(days, date, min)));
     const todayCard = dayCard('Сьогодні', date, days[date], min, stale, snapshot, group);
     const tomorrowCard = dayCard('Завтра', tomorrow, days[tomorrow], null, stale, snapshot, group, compareDays(days[date], days[tomorrow]));
     const navigation = el('nav', 'day-navigation');
