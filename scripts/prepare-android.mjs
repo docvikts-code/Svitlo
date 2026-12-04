@@ -37,6 +37,12 @@ if (!xml.includes('.ScheduleWidgetProvider')) xml = xml.replace('</application>'
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>
     </application>`);
+if (!xml.includes('.ClockWidgetProvider')) xml = xml.replace('</application>', `
+        <receiver android:name=".ClockWidgetProvider" android:exported="false" android:label="Світло · годинник">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock_info" />
+        </receiver>
+    </application>`);
 xml = xml.replace('@android:style/Theme.DeviceDefault.DayNight', '@style/WidgetConfigureTheme');
 await writeFile(path, xml);
 await cp('native/android/java', 'android/app/src/main/java', { recursive: true });

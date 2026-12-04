@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/widget_background" android:gravity="center_horizontal">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/widget_address" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Svitlo · годинник" android:textColor="@color/widget_ink" android:textSize="13sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@+id/widget_refresh" android:layout_width="36dp" android:layout_height="36dp" android:gravity="center" android:background="@drawable/widget_refresh_background" android:text="↻" android:textSize="26sp" android:textColor="@color/widget_ink" android:contentDescription="Оновити графік"/>
+  </LinearLayout>
+  <ImageView android:id="@+id/widget_clock_face" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="24-годинний графік"/>
+  <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Налаштуйте віджет" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/widget_ink" android:maxLines="2"/>
+  <TextView android:id="@+id/widget_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="10sp" android:textColor="@color/widget_muted" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/widget_checked" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="10sp" android:textColor="@color/widget_muted" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>

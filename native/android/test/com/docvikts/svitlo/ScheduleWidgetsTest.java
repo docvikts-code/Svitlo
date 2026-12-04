@@ -55,6 +55,23 @@ public class ScheduleWidgetsTest {
         shadow.addBoundWidget(id, info);
     }
     String text(int id, int view) { return ((TextView) shadow.getViewFor(id).findViewById(view)).getText().toString(); }
+    @Test public void clockWidgetRegistersAndKeepsOwnAddress() {
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = new ComponentName(context, ClockWidgetProvider.class);
+        info.initialLayout = R.layout.widget_clock;
+        shadow.addBoundWidget(13, info);
+        bind(11, false);
+        assertTrue(ScheduleWidgets.choose(context, 11, "a", "3.1"));
+        assertTrue(ScheduleWidgets.choose(context, 13, "b", "4.1"));
+        assertTrue(ScheduleWidgets.ids(context).contains(13));
+        assertEquals("Світло є", text(13, R.id.widget_status));
+        assertTrue(text(13, R.id.widget_address).contains("4.1"));
+        assertNotNull(shadow.getViewFor(13).findViewById(R.id.widget_clock_face));
+        assertEquals("Відключення", text(11, R.id.widget_status));
+        new ClockWidgetProvider().onDeleted(context, new int[] {13});
+        assertNull(ScheduleWidgets.preferences(context).getString("13:address", null));
+        assertEquals("a", ScheduleWidgets.preferences(context).getString("11:address", null));
+    }
     @Test public void twoWidgetsKeepIndependentExactSelectionsAndRenderRealRemoteViews() {
         bind(11, false); bind(12, true);
         assertTrue(ScheduleWidgets.choose(context, 11, "a", "3.1")); assertTrue(ScheduleWidgets.choose(context, 12, "b", "4.1"));

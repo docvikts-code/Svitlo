@@ -29,7 +29,7 @@ public final class ScheduleWidgets {
     static SharedPreferences preferences(Context c) { return c.getSharedPreferences("svitlo.widgets.v1", Context.MODE_PRIVATE); }
     static boolean owned(Context c, int id) {
         AppWidgetProviderInfo info = AppWidgetManager.getInstance(c).getAppWidgetInfo(id);
-        return info != null && (new ComponentName(c, ScheduleWidgetProvider.class).equals(info.provider) || new ComponentName(c, CompactWidgetProvider.class).equals(info.provider));
+        return info != null && (new ComponentName(c, ScheduleWidgetProvider.class).equals(info.provider) || new ComponentName(c, CompactWidgetProvider.class).equals(info.provider) || new ComponentName(c, ClockWidgetProvider.class).equals(info.provider));
     }
     static boolean choose(Context c, int widgetId, String addressId, String group) {
         synchronized (SyncStore.LOCK) {
@@ -44,7 +44,7 @@ public final class ScheduleWidgets {
     static List<Integer> ids(Context c) {
         AppWidgetManager manager = AppWidgetManager.getInstance(c);
         List<Integer> ids = new ArrayList<>();
-        for (Class<?> type : new Class<?>[] { ScheduleWidgetProvider.class, CompactWidgetProvider.class }) {
+        for (Class<?> type : new Class<?>[] { ScheduleWidgetProvider.class, CompactWidgetProvider.class, ClockWidgetProvider.class }) {
             for (int id : manager.getAppWidgetIds(new ComponentName(c, type))) ids.add(id);
         }
         return ids;
@@ -125,8 +125,73 @@ public final class ScheduleWidgets {
         JSONObject state;
         synchronized (SyncStore.LOCK) { state = new SyncStore(c).read(); }
         boolean compact = new ComponentName(c, CompactWidgetProvider.class).equals(info.provider);
-        manager.updateAppWidget(id, views(c, id, compact, state, System.currentTimeMillis(), refreshing));
+        boolean clock = new ComponentName(c, ClockWidgetProvider.class).equals(info.provider);
+        long now = System.currentTimeMillis();
+        manager.updateAppWidget(id, clock ? clockViews(c, id, state, now, refreshing) : views(c, id, compact, state, now, refreshing));
     }
+    static RemoteViews clockViews(Context c, int id, JSONObject state, long now, boolean refreshing) {
+        SharedPreferences prefs = preferences(c);
+        WidgetData data = WidgetData.from(state, prefs.getString(id + ":address", null), prefs.getString(id + ":group", null), now);
+        RemoteViews view = new RemoteViews(c.getPackageName(), R.layout.widget_clock);
+        view.setTextViewText(R.id.widget_address, data.address + (data.group == null ? "" : " · " + data.group));
+        view.setTextViewText(R.id.widget_checked, refreshing ? "Запит на оновлення…" : data.checked);
+        view.setTextViewText(R.id.widget_status, data.title);
+        view.setTextViewText(R.id.widget_note, data.note);
+        int color = data.stale || data.value == null ? R.color.widget_muted : data.value == 0 ? R.color.widget_on : data.value == 1 ? R.color.widget_off : R.color.widget_maybe;
+        view.setTextColor(R.id.widget_status, c.getColor(color));
+        view.setImageViewBitmap(R.id.widget_clock_face, clockFace(c, data));
+        view.setContentDescription(R.id.widget_clock_face, "24-годинний графік. " + data.title + ". " + data.note + ". " + (data.time.equals("—") ? data.next : data.time + " " + data.next + " " + data.remaining));
+        view.setOnClickPendingIntent(R.id.widget_root, open(c, id, data));
+        Intent refresh = new Intent(c, ScheduleWidgetProvider.class).setAction(REFRESH).setData(Uri.parse("svitlo://widget/refresh/" + id)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        view.setOnClickPendingIntent(R.id.widget_refresh, data.configured ? PendingIntent.getBroadcast(c, id, refresh, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE) : open(c, id, data));
+        return view;
+    }
+
+    static Bitmap clockFace(Context c, WidgetData data) {
+        Bitmap bitmap = Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap); canvas.scale(2, 2);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int ink = c.getColor(R.color.widget_ink), muted = c.getColor(R.color.widget_muted);
+        int[] colors = { c.getColor(R.color.widget_power_fill), c.getColor(R.color.widget_outage_fill), c.getColor(R.color.widget_possible_fill) };
+        RectF ring = new RectF(24, 24, 216, 216);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(18); p.setStrokeCap(Paint.Cap.BUTT);
+        for (int i = 0; i < 48; i++) {
+            Integer value = data.stale || data.slots == null ? null : ScheduleLogic.state(data.slots.opt(i));
+            p.setColor(value == null ? c.getColor(R.color.widget_unknown) : colors[value == 0 ? 0 : value == 1 ? 1 : 2]);
+            canvas.drawArc(ring, -90 + i * 7.5f, 7.5f, false, p);
+            if (value != null && value == 10) {
+                p.setColor(c.getColor(R.color.widget_hatch));
+                for (float a = 0.8f; a < 7; a += 3.2f) canvas.drawArc(ring, -90 + i * 7.5f + a, 1.4f, false, p);
+            }
+        }
+        p.setStyle(Paint.Style.FILL); p.setStrokeWidth(1); p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); p.setTextSize(10); p.setColor(muted);
+        for (int h = 0; h < 24; h++) {
+            double a = h * Math.PI / 12 - Math.PI / 2;
+            float x = (float) Math.cos(a), y = (float) Math.sin(a);
+            canvas.drawLine(120 + 84*x, 120 + 84*y, 120 + (h % 3 == 0 ? 78 : 81)*x, 120 + (h % 3 == 0 ? 78 : 81)*y, p);
+            if (h % 3 == 0) canvas.drawText(String.format(java.util.Locale.ROOT, "%02d", h), 120 + 66*x, 123.5f + 66*y, p);
+        }
+        if (!data.stale && data.value != null) {
+            double a = data.minute / 1440.0 * 2 * Math.PI - Math.PI / 2;
+            float x = (float) Math.cos(a), y = (float) Math.sin(a);
+            p.setColor(ink); p.setStrokeWidth(3); p.setStrokeCap(Paint.Cap.ROUND);
+            canvas.drawLine(120 + 79*x, 120 + 79*y, 120 + 112*x, 120 + 112*y, p);
+            canvas.drawCircle(120 + 112*x, 120 + 112*y, 3.5f, p);
+            p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); p.setTextSize(24);
+            canvas.drawText(ScheduleLogic.time(data.minute), 120, 112, p);
+            p.setTextSize(13); canvas.drawText(data.value == 0 ? "Світло є" : data.value == 1 ? "Без світла" : "Можливе", 120, 130, p);
+            p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); p.setTextSize(11);
+            if (!data.time.equals("—")) canvas.drawText((data.next.startsWith("Завтра") ? "Завтра " : "До ") + data.time, 120, 146, p);
+            if (!data.countdown.isEmpty()) { p.setColor(muted); canvas.drawText("ще " + data.countdown, 120, 160, p); }
+        } else {
+            p.setColor(muted); p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); p.setTextSize(13);
+            canvas.drawText(data.configured ? "Немає актуальних" : "Виберіть", 120, 115, p);
+            canvas.drawText(data.configured ? "даних" : "адресу", 120, 133, p);
+        }
+        return bitmap;
+    }
+
     static Bitmap timeline(Context c, WidgetData data, int width) {
         Bitmap bitmap = Bitmap.createBitmap(width * 2, 120, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap); canvas.scale(2, 2);
