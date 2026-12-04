@@ -215,3 +215,6 @@ footer{font-size:11px;line-height:1.7;color:var(--mut);padding:0 4px 6px}
 .all-intervals summary:after{content:'⌄';font-size:16px}.all-intervals[open] summary:after{content:'⌃'}
 @media(min-width:850px){.countdown-time{font-size:17px}.status-until{font-size:24px}}
 @media(max-width:350px){.status-current .big{font-size:24px}.status-icon{width:42px;height:42px;font-size:31px}.outage-time{font-size:20px}}
+.day-header h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0}
+.day-date{margin-left:0;white-space:normal}
+.day-badge{flex:none}

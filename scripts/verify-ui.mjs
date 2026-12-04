@@ -7,6 +7,15 @@ import { createAppServer } from '../server.mjs';
 // Fixed public API fixtures keep CI independent of outages at the provider.
 // Run with SVITLO_LIVE_TEST=1 to additionally exercise the official API.
 const live = process.env.SVITLO_LIVE_TEST === '1';
+const assertViewport = async page => {
+  const report = await page.evaluate(() => ({
+    width: innerWidth, scroll: document.documentElement.scrollWidth,
+    outside: [...document.querySelectorAll('body *')].map(node => ({ node, bounds: node.getBoundingClientRect() }))
+      .filter(({bounds}) => bounds.width && (bounds.right > innerWidth + 1 || bounds.left < -1))
+      .slice(0, 12).map(({node,bounds}) => ({tag:node.tagName,cls:node.className,left:bounds.left,right:bounds.right})),
+  }));
+  assert.ok(report.scroll <= report.width, JSON.stringify(report));
+};
 let offline = false;
 let fixtureVersion = 0;
 const fixtureFetch = async url => {
@@ -80,9 +89,9 @@ try {
   await page.screenshot({ path: 'test-results/desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await assertViewport(page);
   await page.setViewportSize({ width: 320, height: 740 });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await assertViewport(page);
   for (const time of live ? [] : ['2026-11-21T22:01:00Z', '2026-11-21T21:59:00Z']) {
     await page.clock.setFixedTime(new Date(time));
     await page.getByRole('button', { name: 'Оновити графік', exact: true }).click();
@@ -111,7 +120,7 @@ try {
       assert.equal(await page.locator('.bar').count(),0);
       assert.equal(await page.locator('[data-mode="'+mode+'"].schedule-mode').getAttribute('aria-pressed'),'true');
       await page.setViewportSize({width:320,height:740});
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+      await assertViewport(page);
       await page.screenshot({path:'test-results/mode-'+mode+'.png',fullPage:true});
     }
     await page.reload();
@@ -273,7 +282,7 @@ try {
     assert.ok((await firstQueue.locator('.day-comparison').innerText()).includes('Можливі відключення: сьогодні 1 год, завтра 1 год 30 хв.'));
     await firstQueue.locator('.day').nth(1).screenshot({ path: 'test-results/tomorrow-more.png' });
     await screen.setViewportSize({ width: 320, height: 740 });
-    assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await assertViewport(screen);
     await screen.emulateMedia({ colorScheme: 'dark' });
     await firstQueue.locator('.day').nth(1).screenshot({ path: 'test-results/tomorrow-dark.png' });
     await screen.setViewportSize({ width: 390, height: 844 });
